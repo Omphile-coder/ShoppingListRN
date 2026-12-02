@@ -32,6 +32,11 @@ const list = createSlice({
         item.quantity = quantity;
       }
     },
+    // Remove the selected ID and keep the remaining items in their current order.
+    deleteItem(state, action: PayloadAction<string>) {
+      const index = state.findIndex(item => item.id === action.payload);
+      if (index !== -1) state.splice(index, 1);
+    },
     togglePurchased(state, action: PayloadAction<string>) {
       const item = state.find(({ id }) => id === action.payload);
       if (item) item.purchased = !item.purchased;
@@ -39,5 +44,5 @@ const list = createSlice({
   },
 });
 
-export const { addItem, editItem, togglePurchased } = list.actions;
+export const { addItem, editItem, deleteItem, togglePurchased } = list.actions;
 export default list.reducer;
