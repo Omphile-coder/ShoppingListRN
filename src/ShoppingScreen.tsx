@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addItem, editItem, togglePurchased, type ShoppingItem } from './list';
+import { DeleteItemDialog } from './DeleteItemDialog';
+import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
 import { colors, outline } from './theme';
 
-type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void };
+type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void; onDelete: () => void };
 
 // Keep editing separate from the checkbox so each action has its own touch target.
-function ItemRow({ item, onToggle, onEdit }: ItemRowProps) {
+function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -32,6 +33,14 @@ function ItemRow({ item, onToggle, onEdit }: ItemRowProps) {
       >
         <Text style={styles.label}>Edit</Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${item.name}`}
+        onPress={onDelete}
+        style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.removeLabel}>×</Text>
+      </Pressable>
     </View>
   );
 }
@@ -46,6 +55,8 @@ export function ShoppingScreen() {
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+  const [pendingDeleteId, setPendingDeleteId] = useState<string>();
+  const pendingDeleteItem = items.find(item => item.id === pendingDeleteId);
   const purchased = items.filter(item => item.purchased).length;
 
   // Keep unfinished add input available when the shopper finishes or cancels an edit.
@@ -63,6 +74,22 @@ export function ShoppingScreen() {
     setName(addDraft.name);
     setQuantity(addDraft.quantity);
     setFeedback(undefined);
+  }
+
+  // Leave the item and any open draft intact until the user confirms deletion.
+  function requestDeletion(id: string) {
+    Keyboard.dismiss();
+    setPendingDeleteId(id);
+  }
+
+  function confirmDeletion() {
+    if (!pendingDeleteItem) return;
+
+    dispatch(deleteItem(pendingDeleteItem.id));
+    if (editingId === pendingDeleteItem.id) closeEditor();
+    setPendingDeleteId(undefined);
+    setFeedback({ message: `${pendingDeleteItem.name} removed.`, error: false });
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
   }
 
   // Apply the same validation to both modes and exclude the edited item from duplicate checks.
@@ -173,10 +200,18 @@ export function ShoppingScreen() {
               item={item}
               onToggle={() => dispatch(togglePurchased(item.id))}
               onEdit={() => startEditing(item)}
+              onDelete={() => requestDeletion(item.id)}
             />
           )}
         />
       </KeyboardAvoidingView>
+      {pendingDeleteItem && (
+        <DeleteItemDialog
+          itemName={pendingDeleteItem.name}
+          onCancel={() => setPendingDeleteId(undefined)}
+          onConfirm={confirmDeletion}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -224,6 +259,11 @@ const styles = StyleSheet.create({
     ...outline, minHeight: 44, paddingHorizontal: 12, borderRadius: 10,
     backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center',
   },
+  removeButton: {
+    ...outline, minWidth: 44, minHeight: 44, paddingHorizontal: 6, borderRadius: 10,
+    backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center',
+  },
+  removeLabel: { color: colors.ink, fontSize: 22, fontWeight: '800' },
   checkbox: {
     ...outline, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
     borderRadius: 7, backgroundColor: colors.cream,
