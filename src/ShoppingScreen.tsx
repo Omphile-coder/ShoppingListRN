@@ -1,28 +1,38 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { addItem, togglePurchased, type ShoppingItem } from './list';
+import { addItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
 import { colors, outline } from './theme';
 
-type ItemRowProps = { item: ShoppingItem; onToggle: () => void };
+type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void };
 
-// The entire row acts as a checkbox so the touch target includes the item label.
-function ItemRow({ item, onToggle }: ItemRowProps) {
+// Keep editing separate from the checkbox so each action has its own touch target.
+function ItemRow({ item, onToggle, onEdit }: ItemRowProps) {
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={`${item.name}, quantity ${item.quantity}`}
-      accessibilityState={{ checked: item.purchased }}
-      onPress={onToggle}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={[styles.checkbox, item.purchased && styles.checked]}>
-        <Text style={styles.label}>{item.purchased ? '✓' : ''}</Text>
-      </View>
-      <Text style={[styles.itemName, item.purchased && styles.purchased]}>{item.name}</Text>
-      <Text style={styles.quantity}>×{item.quantity}</Text>
-    </Pressable>
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`${item.name}, quantity ${item.quantity}`}
+        accessibilityState={{ checked: item.purchased }}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.rowCheckbox, pressed && styles.pressed]}
+      >
+        <View style={[styles.checkbox, item.purchased && styles.checked]}>
+          <Text style={styles.label}>{item.purchased ? '✓' : ''}</Text>
+        </View>
+        <Text style={[styles.itemName, item.purchased && styles.purchased]}>{item.name}</Text>
+        <Text style={styles.quantity}>×{item.quantity}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${item.name}`}
+        onPress={onEdit}
+        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.label}>Edit</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -30,12 +40,32 @@ function ItemRow({ item, onToggle }: ItemRowProps) {
 export function ShoppingScreen() {
   const items = useAppSelector(state => state.list);
   const dispatch = useAppDispatch();
+  const listRef = useRef<FlatList<ShoppingItem>>(null);
+  const [editingId, setEditingId] = useState<string>();
+  const [addDraft, setAddDraft] = useState({ name: '', quantity: '1' });
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
   const purchased = items.filter(item => item.purchased).length;
 
-  // Validate the draft before dispatching and reset the inputs only after an add.
+  // Keep unfinished add input available when the shopper finishes or cancels an edit.
+  function startEditing(item: ShoppingItem) {
+    if (editingId === undefined) setAddDraft({ name, quantity });
+    setEditingId(item.id);
+    setName(item.name);
+    setQuantity(String(item.quantity));
+    setFeedback(undefined);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }
+
+  function closeEditor() {
+    setEditingId(undefined);
+    setName(addDraft.name);
+    setQuantity(addDraft.quantity);
+    setFeedback(undefined);
+  }
+
+  // Apply the same validation to both modes and exclude the edited item from duplicate checks.
   function submitItem() {
     const trimmedName = name.trim();
     const digits = quantity.trim();
@@ -48,8 +78,14 @@ export function ShoppingScreen() {
       setFeedback({ message: 'Enter a whole quantity of 1 or more.', error: true });
       return;
     }
-    if (items.some(item => item.name.toLowerCase() === trimmedName.toLowerCase())) {
+    if (items.some(item => item.id !== editingId && item.name.toLowerCase() === trimmedName.toLowerCase())) {
       setFeedback({ message: 'That item is already on your list.', error: true });
+      return;
+    }
+    if (editingId !== undefined) {
+      dispatch(editItem({ id: editingId, name: trimmedName, quantity: count }));
+      closeEditor();
+      setFeedback({ message: `${trimmedName} updated.`, error: false });
       return;
     }
     dispatch(addItem(trimmedName, count));
@@ -62,6 +98,7 @@ export function ShoppingScreen() {
     <SafeAreaView style={styles.page}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
+          ref={listRef}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
           data={items}
@@ -83,12 +120,12 @@ export function ShoppingScreen() {
                 </View>
               </View>
               <View style={styles.form}>
-                <Text accessibilityRole="header" style={styles.label}>Add an item</Text>
+                <Text accessibilityRole="header" style={styles.label}>{editingId === undefined ? 'Add an item' : 'Edit item'}</Text>
                 <View style={styles.fields}>
                   <View style={styles.nameField}>
                     <Text style={styles.label}>Item</Text>
                     <TextInput
-                      accessibilityLabel="Item name"
+                        accessibilityLabel="Item name"
                       placeholder="e.g. Apples"
                       placeholderTextColor={colors.muted}
                       value={name}
@@ -100,7 +137,7 @@ export function ShoppingScreen() {
                   <View>
                     <Text style={styles.label}>Quantity</Text>
                     <TextInput
-                      accessibilityLabel="Quantity"
+                        accessibilityLabel="Quantity"
                       keyboardType="number-pad"
                       value={quantity}
                       onChangeText={setQuantity}
@@ -111,8 +148,13 @@ export function ShoppingScreen() {
                 </View>
                 <Pressable accessibilityRole="button" onPress={submitItem}
                   style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-                  <Text style={styles.label}>+ Add item</Text>
+                  <Text style={styles.label}>{editingId === undefined ? '+ Add item' : 'Save changes'}</Text>
                 </Pressable>
+                {editingId !== undefined && (
+                  <Pressable accessibilityRole="button" onPress={closeEditor} style={styles.editButton}>
+                    <Text style={styles.label}>Cancel edit</Text>
+                  </Pressable>
+                )}
                 {feedback && (
                   <Text accessibilityRole={feedback.error ? 'alert' : undefined} accessibilityLiveRegion="polite"
                     style={[styles.feedback, feedback.error && styles.error]}>{feedback.message}</Text>
@@ -127,7 +169,11 @@ export function ShoppingScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <ItemRow item={item} onToggle={() => dispatch(togglePurchased(item.id))} />
+            <ItemRow
+              item={item}
+              onToggle={() => dispatch(togglePurchased(item.id))}
+              onEdit={() => startEditing(item)}
+            />
           )}
         />
       </KeyboardAvoidingView>
@@ -172,6 +218,11 @@ const styles = StyleSheet.create({
   row: {
     ...outline, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54,
     padding: 10, borderRadius: 13, backgroundColor: colors.paper,
+  },
+  rowCheckbox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  editButton: {
+    ...outline, minHeight: 44, paddingHorizontal: 12, borderRadius: 10,
+    backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center',
   },
   checkbox: {
     ...outline, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',

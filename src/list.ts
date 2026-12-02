@@ -23,6 +23,15 @@ const list = createSlice({
         state.push(action.payload);
       },
     },
+    // Update only editable fields so the item keeps its identity and purchase status.
+    editItem(state, action: PayloadAction<Pick<ShoppingItem, 'id' | 'name' | 'quantity'>>) {
+      const { id, name, quantity } = action.payload;
+      const item = state.find(item => item.id === id);
+      if (item) {
+        item.name = name;
+        item.quantity = quantity;
+      }
+    },
     togglePurchased(state, action: PayloadAction<string>) {
       const item = state.find(({ id }) => id === action.payload);
       if (item) item.purchased = !item.purchased;
@@ -30,5 +39,5 @@ const list = createSlice({
   },
 });
 
-export const { addItem, togglePurchased } = list.actions;
+export const { addItem, editItem, togglePurchased } = list.actions;
 export default list.reducer;
