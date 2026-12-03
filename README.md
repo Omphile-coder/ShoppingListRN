@@ -1,6 +1,6 @@
 # Retro Shopping List
 
-Retro Shopping List is a React Native app for planning a shopping trip and checking off purchases. The interface uses a desktop-window style with bright title bars, dark outlines, and a confirmation dialog.
+Retro Shopping List is a React Native app for planning a shopping trip and checking off purchases. The interface uses a forest-green add and edit panel, warm grocery rows, and a purchase progress bar.
 
 ## Developer setup
 
@@ -39,6 +39,8 @@ npm run typecheck
 The Redux integration suite covers add, edit, purchase toggles, deletion, missing IDs, and actions on restored items.
 
 ### Device checklist
+
+The checks below passed before the layout refresh. Repeat them when reviewing the new layout.
 
 - [x] Add two items. Check that zero quantities and duplicate names show errors.
 - [x] Check that a blank name shows an error.
