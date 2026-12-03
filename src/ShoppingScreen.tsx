@@ -1,10 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteItemDialog } from './DeleteItemDialog';
 import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
+import { SuccessBanner } from './SuccessBanner';
 import { colors } from './theme';
 
 type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void; onDelete: () => void };
@@ -56,11 +57,19 @@ export function ShoppingScreen() {
   const [addDraft, setAddDraft] = useState({ name: '', quantity: '1' });
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+  const [formError, setFormError] = useState<string>();
+  const [success, setSuccess] = useState<{ message: string }>();
   const [pendingDeleteId, setPendingDeleteId] = useState<string>();
   const pendingDeleteItem = items.find(item => item.id === pendingDeleteId);
   const purchased = items.filter(item => item.purchased).length;
   const progress = items.length === 0 ? 0 : (purchased / items.length) * 100;
+
+  // Each successful action gets a fresh timer, even when its message repeats.
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [success]);
 
   // Keep unfinished add input available when the shopper finishes or cancels an edit.
   function startEditing(item: ShoppingItem) {
@@ -68,14 +77,14 @@ export function ShoppingScreen() {
     setEditingId(item.id);
     setName(item.name);
     setQuantity(String(item.quantity));
-    setFeedback(undefined);
+    setFormError(undefined);
   }
 
   function closeEditor() {
     setEditingId(undefined);
     setName(addDraft.name);
     setQuantity(addDraft.quantity);
-    setFeedback(undefined);
+    setFormError(undefined);
   }
 
   // Leave the item and any open draft intact until the user confirms deletion.
@@ -90,7 +99,7 @@ export function ShoppingScreen() {
     dispatch(deleteItem(pendingDeleteItem.id));
     if (editingId === pendingDeleteItem.id) closeEditor();
     setPendingDeleteId(undefined);
-    setFeedback({ message: `${pendingDeleteItem.name} removed.`, error: false });
+    setSuccess({ message: `${pendingDeleteItem.name} removed.` });
   }
 
   // Apply the same validation to both modes and exclude the edited item from duplicate checks.
@@ -99,27 +108,28 @@ export function ShoppingScreen() {
     const digits = quantity.trim();
     const count = Number(digits);
     if (!trimmedName) {
-      setFeedback({ message: 'Enter an item name.', error: true });
+      setFormError('Enter an item name.');
       return;
     }
     if (!/^\d+$/.test(digits) || !Number.isSafeInteger(count) || count < 1) {
-      setFeedback({ message: 'Enter a whole quantity of 1 or more.', error: true });
+      setFormError('Enter a whole quantity of 1 or more.');
       return;
     }
     if (items.some(item => item.id !== editingId && item.name.toLowerCase() === trimmedName.toLowerCase())) {
-      setFeedback({ message: 'That item is already on your list.', error: true });
+      setFormError('That item is already on your list.');
       return;
     }
     if (editingId !== undefined) {
       dispatch(editItem({ id: editingId, name: trimmedName, quantity: count }));
       closeEditor();
-      setFeedback({ message: `${trimmedName} updated.`, error: false });
+      setSuccess({ message: `${trimmedName} updated.` });
       return;
     }
     dispatch(addItem(trimmedName, count));
     setName('');
     setQuantity('1');
-    setFeedback({ message: `${trimmedName} added.`, error: false });
+    setFormError(undefined);
+    setSuccess({ message: `${trimmedName} added.` });
   }
 
   return (
@@ -157,6 +167,7 @@ export function ShoppingScreen() {
               />
             )}
           />
+          {success && <SuccessBanner message={success.message} />}
           {/* The form stays within reach while the grocery rows scroll independently. */}
           <View style={styles.form}>
             <Text accessibilityRole="header" style={styles.formTitle}>{editingId === undefined ? 'Add an item' : 'Edit item'}</Text>
@@ -194,9 +205,8 @@ export function ShoppingScreen() {
                 <Text style={styles.label}>Cancel edit</Text>
               </Pressable>
             )}
-            {feedback && (
-              <Text accessibilityRole={feedback.error ? 'alert' : undefined} accessibilityLiveRegion="polite"
-                style={[styles.feedback, feedback.error && styles.error]}>{feedback.message}</Text>
+            {formError && (
+              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{formError}</Text>
             )}
           </View>
         </View>
@@ -254,8 +264,7 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 15, fontWeight: '800', color: colors.ink },
   pressed: { opacity: 0.72 },
-  feedback: { color: colors.ink, backgroundColor: colors.blue, padding: 8, borderRadius: 8 },
-  error: { backgroundColor: colors.pink },
+  error: { color: colors.ink, backgroundColor: colors.pink, padding: 8, borderRadius: 8 },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8, borderRadius: 14,
     borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper,
