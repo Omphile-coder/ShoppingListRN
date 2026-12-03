@@ -4,7 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteItemDialog } from './DeleteItemDialog';
 import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
+import { filterItems, type PurchaseFilter } from './purchaseFilter';
 import { colors, outline } from './theme';
+
+const filterOptions: ReadonlyArray<{ value: PurchaseFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'to-buy', label: 'To buy' },
+  { value: 'purchased', label: 'Purchased' },
+];
+
+const filteredEmptyMessages = {
+  all: 'Add an item to get started.',
+  'to-buy': 'There are no items left to buy.',
+  purchased: 'Check off an item to see it here.',
+};
 
 type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void; onDelete: () => void };
 
@@ -57,6 +70,8 @@ export function ShoppingScreen() {
   const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
   const [pendingDeleteId, setPendingDeleteId] = useState<string>();
   const pendingDeleteItem = items.find(item => item.id === pendingDeleteId);
+  const [filter, setFilter] = useState<PurchaseFilter>('all');
+  const visibleItems = filterItems(items, filter);
   const purchased = items.filter(item => item.purchased).length;
 
   // Keep unfinished add input available when the shopper finishes or cancels an edit.
@@ -128,7 +143,7 @@ export function ShoppingScreen() {
           ref={listRef}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
-          data={items}
+          data={visibleItems}
           keyExtractor={item => item.id}
           ListHeaderComponent={
             <View style={styles.header}>
@@ -187,12 +202,28 @@ export function ShoppingScreen() {
                     style={[styles.feedback, feedback.error && styles.error]}>{feedback.message}</Text>
                 )}
               </View>
+              {/* Filters change the visible rows while the purchase count covers the whole list. */}
+              <View accessibilityLabel="Filter shopping items" style={styles.filters}>
+                {filterOptions.map(option => (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: filter === option.value }}
+                    onPress={() => setFilter(option.value)}
+                    style={[styles.filterButton, filter === option.value && styles.selectedFilter]}
+                  >
+                    <Text style={styles.label}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text accessibilityRole="header" style={styles.label}>Your list is empty</Text>
-              <Text style={styles.progress}>Add an item to get started.</Text>
+              <Text accessibilityRole="header" style={styles.label}>
+                {items.length === 0 ? 'Your list is empty' : 'No matching items'}
+              </Text>
+              <Text style={styles.progress}>{filteredEmptyMessages[items.length === 0 ? 'all' : filter]}</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -264,6 +295,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center',
   },
   removeLabel: { color: colors.ink, fontSize: 22, fontWeight: '800' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filterButton: {
+    ...outline, minHeight: 44, paddingHorizontal: 12, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper,
+  },
+  selectedFilter: { backgroundColor: colors.blue },
   checkbox: {
     ...outline, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
     borderRadius: 7, backgroundColor: colors.cream,
