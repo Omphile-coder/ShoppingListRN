@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         style={({ pressed }) => [styles.rowCheckbox, pressed && styles.pressed]}
       >
         <View style={[styles.checkbox, item.purchased && styles.checked]}>
-          <Text style={styles.checkMark}>{item.purchased ? '✓' : ''}</Text>
+          {item.purchased && <Feather name="check" size={16} color={colors.paper} />}
         </View>
         <View style={styles.itemDetails}>
           <Text style={[styles.itemName, item.purchased && styles.purchased]}>{item.name}</Text>
@@ -33,7 +34,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         onPress={onEdit}
         style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
       >
-        <Text style={styles.editLabel}>Edit</Text>
+        <Feather name="edit-2" size={17} color={colors.forest} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -41,7 +42,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         onPress={onDelete}
         style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}
       >
-        <Text style={styles.removeLabel}>×</Text>
+        <Feather name="trash-2" size={18} color={colors.danger} />
       </Pressable>
     </View>
   );
@@ -126,7 +127,7 @@ export function ShoppingScreen() {
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.layout}>
           <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.title}>Market List</Text>
+            <Text accessibilityRole="header" style={styles.title}>Weshop</Text>
             <Text style={styles.progress}>{purchased} of {items.length} purchased</Text>
             <View style={styles.progressTrack} importantForAccessibility="no-hide-descendants">
               <View style={[styles.progressFill, { width: `${progress}%` }]} />
@@ -140,6 +141,9 @@ export function ShoppingScreen() {
             keyExtractor={item => item.id}
             ListEmptyComponent={
               <View style={styles.empty}>
+                <View style={styles.emptyIcon} importantForAccessibility="no-hide-descendants">
+                  <Feather name="shopping-bag" size={24} color={colors.forest} />
+                </View>
                 <Text accessibilityRole="header" style={styles.emptyTitle}>Your list is empty</Text>
                 <Text style={styles.emptyCopy}>Add your first grocery item below.</Text>
               </View>
@@ -222,6 +226,10 @@ const styles = StyleSheet.create({
     flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 88, padding: 18, gap: 6,
     backgroundColor: colors.paper, borderRadius: 22,
   },
+  emptyIcon: {
+    width: 52, height: 52, borderRadius: 26, backgroundColor: colors.cream,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 4,
+  },
   emptyTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   emptyCopy: { fontSize: 15, color: colors.muted, textAlign: 'center' },
   form: {
@@ -255,18 +263,15 @@ const styles = StyleSheet.create({
   rowCheckbox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingLeft: 4 },
   itemDetails: { flex: 1, gap: 3 },
   editButton: {
-    minHeight: 44, paddingHorizontal: 10, borderRadius: 9,
+    minWidth: 44, minHeight: 44, borderRadius: 9,
     backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center',
   },
-  editLabel: { fontSize: 14, fontWeight: '700', color: colors.forest },
   removeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  removeLabel: { color: colors.danger, fontSize: 24, fontWeight: '600' },
   checkbox: {
     borderWidth: 1.5, borderColor: colors.forest, width: 26, height: 26,
     alignItems: 'center', justifyContent: 'center', borderRadius: 13,
   },
   checked: { backgroundColor: colors.forest },
-  checkMark: { color: colors.paper, fontWeight: '800' },
   itemName: { color: colors.ink, fontWeight: '700', fontSize: 16 },
   purchased: { textDecorationLine: 'line-through', color: colors.muted },
   quantity: { color: colors.muted, fontVariant: ['tabular-nums'] },

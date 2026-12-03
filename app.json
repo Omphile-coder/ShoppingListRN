@@ -1,7 +1,10 @@
 {
   "expo": {
-    "name": "Retro Shopping List",
+    "name": "Weshop",
     "slug": "retro-shopping-list",
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-font"
+    ]
   }
 }
