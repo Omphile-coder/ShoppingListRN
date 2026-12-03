@@ -40,9 +40,10 @@ The Redux integration suite covers add, edit, purchase toggles, deletion, missin
 
 ### Device checklist
 
-- [ ] Add an item with quantity 2. Check that blank names, zero quantities, and duplicate names show errors.
-- [ ] Mark an item as purchased, edit its name and quantity, and confirm it stays checked.
+- [x] Add two items. Check that zero quantities and duplicate names show errors.
+- [ ] Check that a blank name shows an error.
+- [x] Mark an item as purchased, edit its name and quantity, and confirm it stays checked.
 - [ ] Start typing a new item, edit an existing item, then cancel. Check that the original add draft returns.
-- [ ] Cancel one deletion, then confirm another and check that the removal message appears.
-- [ ] Force-close and reopen the app. Check that item names, quantities, purchase status, and deletions survive the restart.
-- [ ] Delete the last item and reopen again. Confirm the empty list stays empty.
+- [x] Cancel one deletion, then confirm another and check that the removal message appears.
+- [x] Force-close and reopen the app. Check that item names, quantities, purchase status, and deletions survive the restart.
+- [x] Delete the last item and reopen again. Confirm the empty list stays empty.
