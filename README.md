@@ -21,6 +21,8 @@ Open the project on a phone with a compatible Expo Go client using the QR code. 
 4. Tap the **trash icon** on an item, then choose **Delete** to remove it or **Cancel** to keep it.
 5. Reopen the app to see the list saved on that device. If storage reports an error, use **Retry loading** or **Retry save**.
 
+A banner confirms each add, edit, or deletion and disappears after three seconds. Input errors stay beside the form.
+
 ## How the app works
 
 - `App.tsx` sets up the safe-area and Redux providers.
