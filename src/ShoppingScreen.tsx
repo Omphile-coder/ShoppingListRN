@@ -5,8 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteItemDialog } from './DeleteItemDialog';
 import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
+import { filterItems, type PurchaseFilter } from './purchaseFilter';
 import { SuccessBanner } from './SuccessBanner';
 import { colors } from './theme';
+
+const filterOptions: ReadonlyArray<{ value: PurchaseFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'to-buy', label: 'To buy' },
+  { value: 'purchased', label: 'Purchased' },
+];
 
 type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void; onDelete: () => void };
 
@@ -17,7 +24,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`${item.name}, quantity ${item.quantity}`}
-        accessibilityState={{ checked: item.purchased }}
+        aria-checked={item.purchased}
         onPress={onToggle}
         style={({ pressed }) => [styles.rowCheckbox, pressed && styles.pressed]}
       >
@@ -61,6 +68,11 @@ export function ShoppingScreen() {
   const [success, setSuccess] = useState<{ message: string }>();
   const [pendingDeleteId, setPendingDeleteId] = useState<string>();
   const pendingDeleteItem = items.find(item => item.id === pendingDeleteId);
+  const [filter, setFilter] = useState<PurchaseFilter>('all');
+  const visibleItems = filterItems(items, filter);
+  const emptyMessage = items.length === 0
+    ? 'Add your first grocery item below.'
+    : filter === 'to-buy' ? 'There are no items left to buy.' : 'Check off an item to see it here.';
   const purchased = items.filter(item => item.purchased).length;
   const progress = items.length === 0 ? 0 : (purchased / items.length) * 100;
 
@@ -143,19 +155,35 @@ export function ShoppingScreen() {
               <View style={[styles.progressFill, { width: `${progress}%` }]} />
             </View>
           </View>
+          <View style={styles.filters}>
+            {filterOptions.map(option => (
+              <Pressable
+                key={option.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === option.value }}
+                aria-pressed={filter === option.value}
+                onPress={() => setFilter(option.value)}
+                style={[styles.filterButton, filter === option.value && styles.activeFilter]}
+              >
+                <Text style={styles.label}>{option.label}</Text>
+              </Pressable>
+            ))}
+          </View>
           <FlatList
             style={styles.fill}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
-            data={items}
+            data={visibleItems}
             keyExtractor={item => item.id}
             ListEmptyComponent={
               <View style={styles.empty}>
                 <View style={styles.emptyIcon} importantForAccessibility="no-hide-descendants">
                   <Feather name="shopping-bag" size={24} color={colors.forest} />
                 </View>
-                <Text accessibilityRole="header" style={styles.emptyTitle}>Your list is empty</Text>
-                <Text style={styles.emptyCopy}>Add your first grocery item below.</Text>
+                <Text accessibilityRole="header" style={styles.emptyTitle}>
+                  {items.length === 0 ? 'Your list is empty' : 'No matching items'}
+                </Text>
+                <Text style={styles.emptyCopy}>{emptyMessage}</Text>
               </View>
             }
             renderItem={({ item }) => (
@@ -231,6 +259,12 @@ const styles = StyleSheet.create({
   progress: { fontSize: 15, fontWeight: '600', color: colors.muted },
   progressTrack: { height: 5, flexDirection: 'row', backgroundColor: colors.line, borderRadius: 4, overflow: 'hidden' },
   progressFill: { backgroundColor: colors.forest },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
+  filterButton: {
+    minHeight: 44, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center',
+    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper,
+  },
+  activeFilter: { backgroundColor: colors.orange, borderColor: colors.forest },
   content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
   empty: {
     flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 88, padding: 18, gap: 6,
