@@ -14,6 +14,7 @@ const list = createSlice({
   name: 'list',
   initialState,
   reducers: {
+    restoreItems: (_state, action: PayloadAction<ShoppingItem[]>) => action.payload,
     addItem: {
       // Generate the ID before the reducer runs so replaying an action is deterministic.
       prepare(name: string, quantity: number) {
@@ -44,5 +45,5 @@ const list = createSlice({
   },
 });
 
-export const { addItem, editItem, deleteItem, togglePurchased } = list.actions;
+export const { restoreItems, addItem, editItem, deleteItem, togglePurchased } = list.actions;
 export default list.reducer;
