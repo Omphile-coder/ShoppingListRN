@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { configureStore } from '@reduxjs/toolkit';
+import { filterItems } from '../src/purchaseFilter.ts';
 import list, { addItem, deleteItem, editItem, restoreItems, togglePurchased } from '../src/list.ts';
 
 // Each test starts with a fresh Redux store and exercises the real action creators.
@@ -72,4 +73,23 @@ test('restored items keep saved IDs and can be edited and deleted', () => {
   assert.equal(savedItem.name, 'Milk');
   store.dispatch(deleteItem(savedItem.id));
   assert.deepEqual(store.getState().list, []);
+});
+
+test('purchase filters preserve list order and follow Redux purchase toggles', () => {
+  const store = createTestStore();
+  const apples = store.dispatch(addItem('Apples', 2)).payload;
+  const bread = store.dispatch(addItem('Bread', 1)).payload;
+  const milk = store.dispatch(addItem('Milk', 1)).payload;
+
+  assert.deepEqual(filterItems(store.getState().list, 'purchased'), []);
+  store.dispatch(togglePurchased(bread.id));
+
+  const items = store.getState().list;
+  assert.strictEqual(filterItems(items, 'all'), items);
+  assert.deepEqual(filterItems(items, 'to-buy'), [apples, milk]);
+  assert.deepEqual(filterItems(items, 'purchased'), [{ ...bread, purchased: true }]);
+
+  store.dispatch(togglePurchased(bread.id));
+  assert.deepEqual(filterItems(store.getState().list, 'purchased'), []);
+  assert.deepEqual(filterItems(store.getState().list, 'to-buy'), [apples, bread, milk]);
 });
