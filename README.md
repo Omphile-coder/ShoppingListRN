@@ -2,6 +2,10 @@
 
 Weshop is a React Native app for planning a shopping trip and checking off purchases. The interface uses a forest-green add and edit panel, warm grocery rows, and a purchase progress bar.
 
+## App preview
+
+<img src="assets/weshop-preview.png" alt="Weshop shopping list showing the header logo, empty list, and add-item form" width="320">
+
 ## Developer setup
 
 Use Node.js 24 and npm. From the project directory, install the locked dependencies and start Expo.

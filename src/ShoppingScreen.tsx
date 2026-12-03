@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useState } from 'react';
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteItemDialog } from './DeleteItemDialog';
 import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
@@ -149,7 +149,16 @@ export function ShoppingScreen() {
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.layout}>
           <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.title}>Weshop</Text>
+            <View style={styles.brand}>
+              <Image
+                accessible={false}
+                importantForAccessibility="no"
+                resizeMode="contain"
+                source={require('../assets/weshop-logo.png')}
+                style={styles.logo}
+              />
+              <Text accessibilityRole="header" style={styles.title}>Weshop</Text>
+            </View>
             <Text style={styles.progress}>{purchased} of {items.length} purchased</Text>
             <View style={styles.progressTrack} importantForAccessibility="no-hide-descendants">
               <View style={[styles.progressFill, { width: `${progress}%` }]} />
@@ -255,7 +264,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   layout: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 560 },
   heading: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 16, gap: 8 },
-  title: { fontSize: 36, fontWeight: '800', letterSpacing: -1.4, color: colors.ink },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo: { width: 44, height: 44 },
+  title: { flexShrink: 1, fontSize: 36, fontWeight: '800', letterSpacing: -1.4, color: colors.ink },
   progress: { fontSize: 15, fontWeight: '600', color: colors.muted },
   progressTrack: { height: 5, flexDirection: 'row', backgroundColor: colors.line, borderRadius: 4, overflow: 'hidden' },
   progressFill: { backgroundColor: colors.forest },
