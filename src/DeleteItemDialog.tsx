@@ -38,11 +38,11 @@ const styles = StyleSheet.create({
   },
   dialog: {
     ...outline, width: '100%', maxWidth: 400, overflow: 'hidden',
-    borderRadius: 18, backgroundColor: colors.paper, boxShadow: '5px 5px 0px #171612',
+    borderRadius: 20, backgroundColor: colors.paper,
   },
   title: {
     padding: 14, fontSize: 19, fontWeight: '900', color: colors.ink,
-    borderBottomWidth: 2, borderColor: colors.ink, backgroundColor: colors.pink,
+    borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.pink,
   },
   body: { padding: 16, gap: 16 },
   message: { color: colors.ink, fontSize: 16 },

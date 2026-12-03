@@ -1,6 +1,6 @@
-# Retro Shopping List
+# Weshop
 
-Retro Shopping List is a React Native app for planning a shopping trip and checking off purchases. The interface uses a desktop-window style with bright title bars, dark outlines, and a confirmation dialog.
+Weshop is a React Native app for planning a shopping trip and checking off purchases. The interface uses a forest-green add and edit panel, warm grocery rows, and a purchase progress bar.
 
 ## Developer setup
 
@@ -18,8 +18,10 @@ Open the project on a phone with a compatible Expo Go client using the QR code. 
 1. Enter an item name and a whole-number quantity of at least one, then tap **Add item**. Names are trimmed and compared without regard to case to catch duplicates.
 2. Tap the checkbox next to an item to mark it as purchased. Tap it again to undo. The count at the top shows how many entries are purchased.
 3. Tap **Edit** to change the name or quantity. Tap **Save changes** to apply the edit or **Cancel edit** to discard it.
-4. Tap the pink **×** on an item, then choose **Delete** to remove it or **Cancel** to keep it.
+4. Tap the **trash icon** on an item, then choose **Delete** to remove it or **Cancel** to keep it.
 5. Reopen the app to see the list saved on that device. If storage reports an error, use **Retry loading** or **Retry save**.
+
+A banner confirms each add, edit, or deletion and disappears after three seconds. Input errors stay beside the form.
 
 ## How the app works
 
@@ -39,6 +41,8 @@ npm run typecheck
 The Redux integration suite covers add, edit, purchase toggles, deletion, missing IDs, and actions on restored items.
 
 ### Device checklist
+
+The checks below passed before the layout refresh. Repeat them when reviewing the new layout.
 
 - [x] Add two items. Check that zero quantities and duplicate names show errors.
 - [x] Check that a blank name shows an error.

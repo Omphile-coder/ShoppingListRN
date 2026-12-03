@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
+import { useEffect, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeleteItemDialog } from './DeleteItemDialog';
 import { addItem, deleteItem, editItem, togglePurchased, type ShoppingItem } from './list';
 import { useAppDispatch, useAppSelector } from './store';
-import { colors, outline } from './theme';
+import { SuccessBanner } from './SuccessBanner';
+import { colors } from './theme';
 
 type ItemRowProps = { item: ShoppingItem; onToggle: () => void; onEdit: () => void; onDelete: () => void };
 
@@ -20,10 +22,12 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         style={({ pressed }) => [styles.rowCheckbox, pressed && styles.pressed]}
       >
         <View style={[styles.checkbox, item.purchased && styles.checked]}>
-          <Text style={styles.label}>{item.purchased ? '✓' : ''}</Text>
+          {item.purchased && <Feather name="check" size={16} color={colors.paper} />}
         </View>
-        <Text style={[styles.itemName, item.purchased && styles.purchased]}>{item.name}</Text>
-        <Text style={styles.quantity}>×{item.quantity}</Text>
+        <View style={styles.itemDetails}>
+          <Text style={[styles.itemName, item.purchased && styles.purchased]}>{item.name}</Text>
+          <Text style={styles.quantity}>Qty {item.quantity}</Text>
+        </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -31,7 +35,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         onPress={onEdit}
         style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
       >
-        <Text style={styles.label}>Edit</Text>
+        <Feather name="edit-2" size={17} color={colors.forest} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -39,7 +43,7 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
         onPress={onDelete}
         style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}
       >
-        <Text style={styles.removeLabel}>×</Text>
+        <Feather name="trash-2" size={18} color={colors.danger} />
       </Pressable>
     </View>
   );
@@ -49,15 +53,23 @@ function ItemRow({ item, onToggle, onEdit, onDelete }: ItemRowProps) {
 export function ShoppingScreen() {
   const items = useAppSelector(state => state.list);
   const dispatch = useAppDispatch();
-  const listRef = useRef<FlatList<ShoppingItem>>(null);
   const [editingId, setEditingId] = useState<string>();
   const [addDraft, setAddDraft] = useState({ name: '', quantity: '1' });
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+  const [formError, setFormError] = useState<string>();
+  const [success, setSuccess] = useState<{ message: string }>();
   const [pendingDeleteId, setPendingDeleteId] = useState<string>();
   const pendingDeleteItem = items.find(item => item.id === pendingDeleteId);
   const purchased = items.filter(item => item.purchased).length;
+  const progress = items.length === 0 ? 0 : (purchased / items.length) * 100;
+
+  // Each successful action gets a fresh timer, even when its message repeats.
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [success]);
 
   // Keep unfinished add input available when the shopper finishes or cancels an edit.
   function startEditing(item: ShoppingItem) {
@@ -65,15 +77,14 @@ export function ShoppingScreen() {
     setEditingId(item.id);
     setName(item.name);
     setQuantity(String(item.quantity));
-    setFeedback(undefined);
-    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setFormError(undefined);
   }
 
   function closeEditor() {
     setEditingId(undefined);
     setName(addDraft.name);
     setQuantity(addDraft.quantity);
-    setFeedback(undefined);
+    setFormError(undefined);
   }
 
   // Leave the item and any open draft intact until the user confirms deletion.
@@ -88,8 +99,7 @@ export function ShoppingScreen() {
     dispatch(deleteItem(pendingDeleteItem.id));
     if (editingId === pendingDeleteItem.id) closeEditor();
     setPendingDeleteId(undefined);
-    setFeedback({ message: `${pendingDeleteItem.name} removed.`, error: false });
-    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    setSuccess({ message: `${pendingDeleteItem.name} removed.` });
   }
 
   // Apply the same validation to both modes and exclude the edited item from duplicate checks.
@@ -98,112 +108,108 @@ export function ShoppingScreen() {
     const digits = quantity.trim();
     const count = Number(digits);
     if (!trimmedName) {
-      setFeedback({ message: 'Enter an item name.', error: true });
+      setFormError('Enter an item name.');
       return;
     }
     if (!/^\d+$/.test(digits) || !Number.isSafeInteger(count) || count < 1) {
-      setFeedback({ message: 'Enter a whole quantity of 1 or more.', error: true });
+      setFormError('Enter a whole quantity of 1 or more.');
       return;
     }
     if (items.some(item => item.id !== editingId && item.name.toLowerCase() === trimmedName.toLowerCase())) {
-      setFeedback({ message: 'That item is already on your list.', error: true });
+      setFormError('That item is already on your list.');
       return;
     }
     if (editingId !== undefined) {
       dispatch(editItem({ id: editingId, name: trimmedName, quantity: count }));
       closeEditor();
-      setFeedback({ message: `${trimmedName} updated.`, error: false });
+      setSuccess({ message: `${trimmedName} updated.` });
       return;
     }
     dispatch(addItem(trimmedName, count));
     setName('');
     setQuantity('1');
-    setFeedback({ message: `${trimmedName} added.`, error: false });
+    setFormError(undefined);
+    setSuccess({ message: `${trimmedName} added.` });
   }
 
   return (
     <SafeAreaView style={styles.page}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <FlatList
-          ref={listRef}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
-          data={items}
-          keyExtractor={item => item.id}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <View style={styles.window}>
-                <View style={styles.titleBar}>
-                  <Text style={styles.label}>Shopping list</Text>
-                  <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.dots}>
-                    {[colors.orange, colors.teal, colors.pink].map(color => (
-                      <View key={color} style={[styles.dot, { backgroundColor: color }]} />
-                    ))}
-                  </View>
+        <View style={styles.layout}>
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>Weshop</Text>
+            <Text style={styles.progress}>{purchased} of {items.length} purchased</Text>
+            <View style={styles.progressTrack} importantForAccessibility="no-hide-descendants">
+              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+            </View>
+          </View>
+          <FlatList
+            style={styles.fill}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            data={items}
+            keyExtractor={item => item.id}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <View style={styles.emptyIcon} importantForAccessibility="no-hide-descendants">
+                  <Feather name="shopping-bag" size={24} color={colors.forest} />
                 </View>
-                <View style={styles.hero}>
-                  <Text accessibilityRole="header" style={styles.title}>Market List</Text>
-                  <Text style={styles.progress}>{purchased} of {items.length} purchased</Text>
-                </View>
+                <Text accessibilityRole="header" style={styles.emptyTitle}>Your list is empty</Text>
+                <Text style={styles.emptyCopy}>Add your first grocery item below.</Text>
               </View>
-              <View style={styles.form}>
-                <Text accessibilityRole="header" style={styles.label}>{editingId === undefined ? 'Add an item' : 'Edit item'}</Text>
-                <View style={styles.fields}>
-                  <View style={styles.nameField}>
-                    <Text style={styles.label}>Item</Text>
-                    <TextInput
-                        accessibilityLabel="Item name"
-                      placeholder="e.g. Apples"
-                      placeholderTextColor={colors.muted}
-                      value={name}
-                      onChangeText={setName}
-                      maxLength={80}
-                      style={styles.input}
-                    />
-                  </View>
-                  <View>
-                    <Text style={styles.label}>Quantity</Text>
-                    <TextInput
-                        accessibilityLabel="Quantity"
-                      keyboardType="number-pad"
-                      value={quantity}
-                      onChangeText={setQuantity}
-                      maxLength={16}
-                      style={styles.input}
-                    />
-                  </View>
-                </View>
-                <Pressable accessibilityRole="button" onPress={submitItem}
-                  style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-                  <Text style={styles.label}>{editingId === undefined ? '+ Add item' : 'Save changes'}</Text>
-                </Pressable>
-                {editingId !== undefined && (
-                  <Pressable accessibilityRole="button" onPress={closeEditor} style={styles.editButton}>
-                    <Text style={styles.label}>Cancel edit</Text>
-                  </Pressable>
-                )}
-                {feedback && (
-                  <Text accessibilityRole={feedback.error ? 'alert' : undefined} accessibilityLiveRegion="polite"
-                    style={[styles.feedback, feedback.error && styles.error]}>{feedback.message}</Text>
-                )}
+            }
+            renderItem={({ item }) => (
+              <ItemRow
+                item={item}
+                onToggle={() => dispatch(togglePurchased(item.id))}
+                onEdit={() => startEditing(item)}
+                onDelete={() => requestDeletion(item.id)}
+              />
+            )}
+          />
+          {success && <SuccessBanner message={success.message} />}
+          {/* The form stays within reach while the grocery rows scroll independently. */}
+          <View style={styles.form}>
+            <Text accessibilityRole="header" style={styles.formTitle}>{editingId === undefined ? 'Add an item' : 'Edit item'}</Text>
+            <View style={styles.fields}>
+              <View style={styles.nameField}>
+                <Text style={styles.formLabel}>Item</Text>
+                <TextInput
+                  accessibilityLabel="Item name"
+                  placeholder="e.g. Apples"
+                  placeholderTextColor={colors.muted}
+                  value={name}
+                  onChangeText={setName}
+                  maxLength={80}
+                  style={styles.input}
+                />
+              </View>
+              <View style={styles.quantityField}>
+                <Text style={styles.formLabel}>Quantity</Text>
+                <TextInput
+                  accessibilityLabel="Quantity"
+                  keyboardType="number-pad"
+                  value={quantity}
+                  onChangeText={setQuantity}
+                  maxLength={16}
+                  style={styles.input}
+                />
               </View>
             </View>
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text accessibilityRole="header" style={styles.label}>Your list is empty</Text>
-              <Text style={styles.progress}>Add an item to get started.</Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <ItemRow
-              item={item}
-              onToggle={() => dispatch(togglePurchased(item.id))}
-              onEdit={() => startEditing(item)}
-              onDelete={() => requestDeletion(item.id)}
-            />
-          )}
-        />
+            <Pressable accessibilityRole="button" onPress={submitItem}
+              style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+              <Text style={styles.label}>{editingId === undefined ? '+ Add item' : 'Save changes'}</Text>
+            </Pressable>
+            {editingId !== undefined && (
+              <Pressable accessibilityRole="button" onPress={closeEditor} style={styles.cancelButton}>
+                <Text style={styles.label}>Cancel edit</Text>
+              </Pressable>
+            )}
+            {formError && (
+              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{formError}</Text>
+            )}
+          </View>
+        </View>
       </KeyboardAvoidingView>
       {pendingDeleteItem && (
         <DeleteItemDialog
@@ -219,61 +225,63 @@ export function ShoppingScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.cream },
   fill: { flex: 1 },
-  content: { alignSelf: 'center', width: '100%', maxWidth: 560, padding: 20, paddingBottom: 32, gap: 10 },
-  header: { gap: 18, marginBottom: 8 },
-  window: {
-    ...outline, borderRadius: 20, backgroundColor: colors.paper,
-    boxShadow: '5px 5px 0px #171612',
+  layout: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 560 },
+  heading: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 16, gap: 8 },
+  title: { fontSize: 36, fontWeight: '800', letterSpacing: -1.4, color: colors.ink },
+  progress: { fontSize: 15, fontWeight: '600', color: colors.muted },
+  progressTrack: { height: 5, flexDirection: 'row', backgroundColor: colors.line, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { backgroundColor: colors.forest },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
+  empty: {
+    flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 88, padding: 18, gap: 6,
+    backgroundColor: colors.paper, borderRadius: 22,
   },
-  titleBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    padding: 12, borderTopLeftRadius: 17, borderTopRightRadius: 17,
-    borderBottomWidth: 2, borderColor: colors.ink, backgroundColor: colors.blue,
+  emptyIcon: {
+    width: 52, height: 52, borderRadius: 26, backgroundColor: colors.cream,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 4,
   },
-  dots: { flexDirection: 'row', gap: 6 },
-  dot: { ...outline, width: 13, height: 13, borderRadius: 7 },
-  hero: { padding: 18, gap: 6 },
-  title: { fontSize: 39, fontWeight: '900', color: colors.ink, letterSpacing: -1.5 },
-  progress: { fontSize: 15, color: colors.muted },
-  label: { fontSize: 15, fontWeight: '800', color: colors.ink },
-  form: { ...outline, padding: 14, gap: 12, borderRadius: 18, backgroundColor: colors.teal },
-  fields: { flexDirection: 'row', gap: 10 },
-  nameField: { flex: 1 },
+  emptyTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'center' },
+  emptyCopy: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  form: {
+    backgroundColor: colors.forest, padding: 14, gap: 8, margin: 12, marginTop: 4, borderRadius: 20,
+  },
+  formTitle: { fontSize: 18, fontWeight: '800', color: colors.paper },
+  formLabel: { fontSize: 13, fontWeight: '700', color: colors.paper },
+  fields: { flexDirection: 'row', gap: 8 },
+  nameField: { flex: 1, minWidth: 0 },
+  quantityField: { width: 90 },
   input: {
-    ...outline, minHeight: 48, marginTop: 6, borderRadius: 12, paddingHorizontal: 12,
+    minHeight: 44, marginTop: 4, borderRadius: 10, paddingHorizontal: 10,
     backgroundColor: colors.paper, color: colors.ink, fontSize: 16,
   },
   addButton: {
-    ...outline, minHeight: 48, borderRadius: 12, backgroundColor: colors.orange,
+    minHeight: 44, borderRadius: 10, backgroundColor: colors.orange,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
+  },
+  cancelButton: {
+    minHeight: 44, borderRadius: 10, backgroundColor: colors.paper,
     alignItems: 'center', justifyContent: 'center',
   },
+  label: { fontSize: 15, fontWeight: '800', color: colors.ink },
   pressed: { opacity: 0.72 },
-  feedback: { color: colors.ink, backgroundColor: colors.paper, padding: 8, borderRadius: 8 },
-  error: { backgroundColor: colors.pink },
+  error: { color: colors.ink, backgroundColor: colors.pink, padding: 8, borderRadius: 8 },
   row: {
-    ...outline, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54,
-    padding: 10, borderRadius: 13, backgroundColor: colors.paper,
+    flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8, borderRadius: 14,
+    borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper,
   },
-  rowCheckbox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  rowCheckbox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingLeft: 4 },
+  itemDetails: { flex: 1, gap: 3 },
   editButton: {
-    ...outline, minHeight: 44, paddingHorizontal: 12, borderRadius: 10,
-    backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center',
+    minWidth: 44, minHeight: 44, borderRadius: 9,
+    backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center',
   },
-  removeButton: {
-    ...outline, minWidth: 44, minHeight: 44, paddingHorizontal: 6, borderRadius: 10,
-    backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center',
-  },
-  removeLabel: { color: colors.ink, fontSize: 22, fontWeight: '800' },
+  removeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   checkbox: {
-    ...outline, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 7, backgroundColor: colors.cream,
+    borderWidth: 1.5, borderColor: colors.forest, width: 26, height: 26,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 13,
   },
-  checked: { backgroundColor: colors.teal },
-  itemName: { flex: 1, color: colors.ink, fontWeight: '700', fontSize: 16 },
+  checked: { backgroundColor: colors.forest },
+  itemName: { color: colors.ink, fontWeight: '700', fontSize: 16 },
   purchased: { textDecorationLine: 'line-through', color: colors.muted },
-  quantity: { color: colors.ink, fontVariant: ['tabular-nums'], maxWidth: '45%' },
-  empty: {
-    ...outline, borderStyle: 'dashed', borderRadius: 16, padding: 24, gap: 7,
-    alignItems: 'center', backgroundColor: colors.paper,
-  },
+  quantity: { color: colors.muted, fontVariant: ['tabular-nums'] },
 });
